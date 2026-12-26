@@ -13,6 +13,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
@@ -85,6 +86,10 @@ class MainActivity : ComponentActivity() {
         // Edge-to-edge on modern Android; the root layout paints the system bar
         // areas white and consumes the system bar insets below.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Let content extend into notch/cutout short edges in landscape; the
+        // root layout consumes displayCutout() insets as padding below.
+        window.attributes.layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT
         @Suppress("DEPRECATION")
