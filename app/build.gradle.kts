@@ -61,6 +61,10 @@ android {
                 storePassword = storePass
                 keyAlias = keyAliasValue
                 keyPassword = keyPass
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
             }
         }
     }
@@ -69,8 +73,8 @@ android {
         applicationId = "com.coecho.newebplayer"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
     }
 
     compileOptions {
