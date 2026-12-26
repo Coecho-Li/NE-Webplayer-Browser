@@ -1,0 +1,67 @@
+# NE-Webplayer-Browser
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)
+
+Android WebView 容器，用于加载网易云音乐网页播放器 <https://music.163.com/st/webplayer>。实现依据见 [`dev-docs/first.md`](dev-docs/first.md)。
+
+## 特性
+
+- **单 WebView + Loading 覆盖层**：不做离线 HTML 快照，每次从网络加载网页。
+- **防白屏**：Activity 主题、WebView、Loading 覆盖层统一白色背景；普通页面在 `onPageCommitVisible` 淡出 Loading，SPA 播放器通过 JS 检测渲染完成后再淡出，并有 8 秒超时兜底。
+- **WebView 内登录**：不把主流程交给系统浏览器，登录会话、Cookie、UA 保持一致。
+- **登录态持久化**：轮询 Cookie 中的 `MUSIC_U`（1.5 秒间隔，成功后停止），在登录成功、页面加载完成和退后台时调用 `CookieManager.flush()`。
+- **桌面版 Chrome UA**：固定桌面 UA，避免被移动端引导下载 App，也不在应用层混调网易 API。
+- **自动播放策略**：不绕过浏览器自动播放限制，提示用户点击播放按钮后再播放。
+- **错误与重试**：断网、HTTP 错误或证书错误时显示提示和重试按钮。
+- **返回键**：网页可后退时在 WebView 内后退，否则退出应用。
+- **最低系统**：Android 9（API 28），目标 API 36。
+
+## 架构
+
+```
+MainActivity (ComponentActivity)
+├── FrameLayout root
+│   ├── WebView                 # 加载远程网页播放器
+│   ├── LoadingOverlay          # 白底 Loading + 播放提示
+│   └── ErrorOverlay            # 加载失败提示 + 重试
+├── PlayerPolicy                # UA、URL 判断、Cookie 判断、SPA 检测脚本
+└── CookieManager               # WebView Cookie 会话与 flush()
+```
+
+页面内的 API 请求、同源 XHR/fetch、登录验证都由网页自身在 WebView 内发起；应用层不引入 OkHttp，不手动改写 Cookie 或请求头。`network_security_config.xml` 仅对网易域名放行明文流量，以兼容网页内可能出现的旧 HTTP 资源，其余域名保持 HTTPS-only。
+
+## 构建
+
+环境要求：
+
+- JDK 17 或 21
+- Android SDK Platform 36
+- Gradle Wrapper（仓库自带）
+
+本地构建：
+
+```bash
+./gradlew assembleDebug
+```
+
+产物位于 `app/build/outputs/apk/debug/app-debug.apk`。本仓库的编译与单元测试由 GitHub Actions（`.github/workflows/android.yml`）在推送和 PR 时执行：
+
+```bash
+./gradlew --stacktrace assembleDebug assembleRelease test
+```
+
+Release APK 未签名，发布前请自行签名。
+
+## 测试
+
+纯 JVM 单元测试覆盖 Cookie 判定、播放器 URL 判定、UA 与 SPA 检测脚本：
+
+```bash
+./gradlew test
+```
+
+## 许可证
+
+本项目采用 **MITNC-1.0（MIT + NO CLAUDE License）**，SPDX 标识符 `LicenseRef-MITNC-1.0`。完整条款见 [`LICENSE`](LICENSE)。
+
+> 注意：MITNC-1.0 是 source-available 许可证，不是 OSI 认可的开源许可证；`NC` 指 **No Claude / No Capture**，不是 NonCommercial。除 Anthropic 及其关联方等 Excluded Party 外，其他人均可自由使用、修改、分发和商用。

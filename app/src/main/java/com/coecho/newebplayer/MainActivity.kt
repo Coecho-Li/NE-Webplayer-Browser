@@ -1,0 +1,374 @@
+package com.coecho.newebplayer
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.net.http.SslError
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import kotlin.math.max
+
+/**
+ * Single WebView container for https://music.163.com/st/webplayer.
+ *
+ * The native layer only provides the container, loading/error experience and
+ * cookie persistence. All NetEase requests and session handling stay inside
+ * the WebView so UA, cookies and device fingerprint remain consistent.
+ */
+class MainActivity : ComponentActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var loadingOverlay: View
+    private lateinit var errorOverlay: View
+    private lateinit var errorMessage: TextView
+    private lateinit var retryButton: Button
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var isResumed = false
+    private var hasErrorForCurrentLoad = false
+    private var loadingHideStarted = false
+    private var playHintShown = false
+
+    private var loginPollActive = false
+    private var reportedLogin = false
+
+    private val hideLoadingTimeout = Runnable { hideLoadingWithFade() }
+
+    private val loginPollRunnable = object : Runnable {
+        override fun run() {
+            if (!isResumed || !loginPollActive) return
+
+            val cookie = CookieManager.getInstance().getCookie(PlayerPolicy.COOKIE_URL)
+            if (PlayerPolicy.hasLoginCookie(cookie)) {
+                loginPollActive = false
+                CookieManager.getInstance().flush()
+                if (!reportedLogin) {
+                    reportedLogin = true
+                    Log.i(TAG, "MUSIC_U cookie detected; login state persisted")
+                }
+            } else {
+                reportedLogin = false
+                mainHandler.postDelayed(this, PlayerPolicy.LOGIN_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Edge-to-edge on modern Android; the root layout paints the system bar
+        // areas white and consumes the system bar insets below.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
+
+        setContentView(R.layout.activity_main)
+
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, max(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+
+        webView = findViewById(R.id.web_view)
+        loadingOverlay = findViewById(R.id.loading_overlay)
+        errorOverlay = findViewById(R.id.error_overlay)
+        errorMessage = findViewById(R.id.error_message)
+        retryButton = findViewById(R.id.retry_button)
+
+        retryButton.setOnClickListener { retryLoading() }
+
+        configureWebView()
+        configureBackNavigation()
+
+        showLoading()
+        webView.loadUrl(PlayerPolicy.PLAYER_URL)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun configureWebView() {
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+
+        webView.setBackgroundColor(Color.WHITE)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            @Suppress("DEPRECATION")
+            databaseEnabled = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            userAgentString = PlayerPolicy.DESKTOP_USER_AGENT
+            cacheMode = WebSettings.LOAD_DEFAULT
+            // Respect the browser autoplay policy: playback needs a user gesture.
+            mediaPlaybackRequiresUserGesture = true
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+
+        webView.addJavascriptInterface(PageBridge(), BRIDGE_NAME)
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = PlayerWebViewClient()
+    }
+
+    private fun configureBackNavigation() {
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        )
+    }
+
+    private fun showLoading() {
+        mainHandler.removeCallbacks(hideLoadingTimeout)
+        loadingOverlay.animate().cancel()
+        loadingOverlay.alpha = 1f
+        loadingOverlay.visibility = View.VISIBLE
+        loadingHideStarted = false
+        mainHandler.postDelayed(hideLoadingTimeout, PlayerPolicy.LOADING_TIMEOUT_MS)
+    }
+
+    private fun hideLoadingWithFade() {
+        mainHandler.removeCallbacks(hideLoadingTimeout)
+        if (loadingOverlay.visibility != View.VISIBLE || loadingHideStarted) return
+
+        loadingHideStarted = true
+        loadingOverlay.animate()
+            .alpha(0f)
+            .setDuration(LOADING_FADE_MS)
+            .withEndAction {
+                loadingOverlay.visibility = View.GONE
+                loadingOverlay.alpha = 1f
+                loadingHideStarted = false
+                maybeShowPlayHint()
+            }
+            .start()
+    }
+
+    private fun hideLoadingImmediately() {
+        mainHandler.removeCallbacks(hideLoadingTimeout)
+        loadingOverlay.animate().cancel()
+        loadingOverlay.visibility = View.GONE
+        loadingOverlay.alpha = 1f
+        loadingHideStarted = false
+    }
+
+    private fun showError(message: String) {
+        hasErrorForCurrentLoad = true
+        hideLoadingImmediately()
+        errorMessage.text = message
+        errorOverlay.alpha = 0f
+        errorOverlay.visibility = View.VISIBLE
+        errorOverlay.animate().alpha(1f).setDuration(ERROR_FADE_MS).start()
+    }
+
+    private fun retryLoading() {
+        hasErrorForCurrentLoad = false
+        errorOverlay.visibility = View.GONE
+        showLoading()
+
+        val currentUrl = webView.url
+        if (currentUrl.isNullOrBlank() || currentUrl == "about:blank") {
+            webView.loadUrl(PlayerPolicy.PLAYER_URL)
+        } else {
+            webView.reload()
+        }
+    }
+
+    private fun maybeShowPlayHint() {
+        if (playHintShown) return
+        if (!PlayerPolicy.isPlayerUrl(webView.url)) return
+
+        playHintShown = true
+        Toast.makeText(this, R.string.play_hint_toast, Toast.LENGTH_LONG).show()
+    }
+
+    private fun startLoginPolling() {
+        if (loginPollActive) return
+        loginPollActive = true
+        mainHandler.removeCallbacks(loginPollRunnable)
+        mainHandler.post(loginPollRunnable)
+    }
+
+    private fun stopLoginPolling() {
+        loginPollActive = false
+        mainHandler.removeCallbacks(loginPollRunnable)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isResumed = true
+        webView.onResume()
+        CookieManager.getInstance().flush()
+        startLoginPolling()
+    }
+
+    override fun onPause() {
+        isResumed = false
+        stopLoginPolling()
+        CookieManager.getInstance().flush()
+        webView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        loginPollActive = false
+        CookieManager.getInstance().flush()
+
+        webView.removeJavascriptInterface(BRIDGE_NAME)
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+
+        super.onDestroy()
+    }
+
+    private inner class PageBridge {
+        @JavascriptInterface
+        fun onPageReady() {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                hideLoadingWithFade()
+            }
+        }
+    }
+
+    private inner class PlayerWebViewClient : WebViewClient() {
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            hasErrorForCurrentLoad = false
+            errorOverlay.visibility = View.GONE
+            if (!url.isNullOrBlank() && url != "about:blank") {
+                showLoading()
+            }
+        }
+
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            super.onPageCommitVisible(view, url)
+            // The player is an SPA: wait for the JS-ready bridge instead of
+            // revealing an empty shell. Ordinary pages can fade in directly.
+            if (!PlayerPolicy.isPlayerUrl(url)) {
+                hideLoadingWithFade()
+            }
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            super.onPageFinished(view, url)
+            CookieManager.getInstance().flush()
+
+            if (hasErrorForCurrentLoad) return
+
+            if (PlayerPolicy.isPlayerUrl(url)) {
+                view?.evaluateJavascript(PlayerPolicy.SPA_READY_SCRIPT, null)
+            } else {
+                hideLoadingWithFade()
+            }
+        }
+
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?
+        ) {
+            if (request?.isForMainFrame != true) return
+            showError(getString(R.string.error_message))
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            errorResponse: WebResourceResponse?
+        ) {
+            if (request?.isForMainFrame != true) return
+            val statusCode = errorResponse?.statusCode ?: return
+            if (statusCode >= HTTP_ERROR_THRESHOLD) {
+                showError(getString(R.string.error_http, statusCode))
+            }
+        }
+
+        override fun onReceivedSslError(
+            view: WebView?,
+            handler: SslErrorHandler?,
+            error: SslError?
+        ) {
+            // Never proceed through certificate errors; let the user retry.
+            handler?.cancel()
+            showError(getString(R.string.error_ssl))
+        }
+
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): Boolean {
+            val uri = request?.url ?: return false
+            val scheme = uri.scheme?.lowercase()
+            if (scheme == "http" || scheme == "https") {
+                // Keep navigation inside the WebView so the WebView cookie jar
+                // stays the single session store.
+                return false
+            }
+            return openExternal(uri)
+        }
+    }
+
+    private fun openExternal(uri: Uri): Boolean =
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+
+    private companion object {
+        const val TAG = "NEWebplayer"
+        const val BRIDGE_NAME = "AndroidBridge"
+        const val LOADING_FADE_MS = 250L
+        const val ERROR_FADE_MS = 150L
+        const val HTTP_ERROR_THRESHOLD = 400
+    }
+}
