@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,6 +29,8 @@ import java.util.Locale
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var loginStatus: TextView
+    private lateinit var webViewProviderStatus: TextView
+    private lateinit var webViewVersionStatus: TextView
     private var pendingCookieExport: String? = null
 
     private val createCookieDocument = registerForActivityResult(
@@ -56,9 +59,14 @@ class SettingsActivity : AppCompatActivity() {
         toolbar.setNavigationOnClickListener { finish() }
 
         loginStatus = findViewById(R.id.login_status)
+        webViewProviderStatus = findViewById(R.id.webview_provider_status)
+        webViewVersionStatus = findViewById(R.id.webview_version_status)
 
         setupThemeGroup()
 
+        findViewById<Button>(R.id.webview_provider_button).setOnClickListener {
+            chooseWebViewProvider()
+        }
         findViewById<Button>(R.id.export_cookies_button).setOnClickListener { exportCookies() }
         findViewById<Button>(R.id.copy_cookies_button).setOnClickListener { copyCookies() }
         findViewById<Button>(R.id.clear_cookies_button).setOnClickListener { confirmClearCookies() }
@@ -70,6 +78,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateLoginStatus()
+        updateWebViewStatus()
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -106,6 +115,60 @@ class SettingsActivity : AppCompatActivity() {
                 R.string.settings_status_logged_out
             }
         )
+    }
+
+    private fun updateWebViewStatus() {
+        val details = WebViewSupport.detect(this)
+        val kindLabel = when (details.providerKind) {
+            WebViewVersionPolicy.ProviderKind.SYSTEM ->
+                getString(R.string.settings_webview_provider_system)
+            WebViewVersionPolicy.ProviderKind.OTHER ->
+                getString(R.string.settings_webview_provider_other)
+            WebViewVersionPolicy.ProviderKind.UNKNOWN ->
+                getString(R.string.settings_webview_provider_unknown)
+        }
+        val providerPackage = details.providerPackage
+        webViewProviderStatus.text = if (providerPackage == null) {
+            getString(R.string.settings_webview_provider_none)
+        } else {
+            getString(
+                R.string.settings_webview_provider_status,
+                kindLabel,
+                details.providerLabel ?: providerPackage,
+                providerPackage
+            )
+        }
+
+        val chromiumVersion = details.chromiumVersion
+        webViewVersionStatus.text = when {
+            chromiumVersion == null -> getString(
+                R.string.settings_webview_version_unknown,
+                details.providerVersionName ?: "-"
+            )
+            details.isVersionLow -> getString(
+                R.string.settings_webview_version_low,
+                chromiumVersion,
+                WebViewVersionPolicy.MIN_CHROMIUM_MAJOR
+            )
+            else -> getString(R.string.settings_webview_version_ok, chromiumVersion)
+        }
+        webViewVersionStatus.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (details.isVersionLow) R.color.netease_red else R.color.text_secondary
+            )
+        )
+    }
+
+    private fun chooseWebViewProvider() {
+        when (WebViewSupport.openProviderPicker(this)) {
+            WebViewSupport.ProviderPickerResult.OPENED_PICKER ->
+                Toast.makeText(this, R.string.settings_webview_restart_hint, Toast.LENGTH_LONG).show()
+            WebViewSupport.ProviderPickerResult.OPENED_DEVELOPER_SETTINGS ->
+                Toast.makeText(this, R.string.settings_webview_picker_fallback, Toast.LENGTH_LONG).show()
+            WebViewSupport.ProviderPickerResult.UNAVAILABLE ->
+                Toast.makeText(this, R.string.settings_webview_picker_unavailable, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun exportCookies() {

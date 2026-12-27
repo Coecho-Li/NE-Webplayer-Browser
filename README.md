@@ -14,6 +14,7 @@ Android WebView 容器，用于加载网易云音乐网页播放器 <https://mus
 - **自动播放策略**：不绕过浏览器自动播放限制，提示用户点击播放按钮后再播放。
 - **错误与重试**：断网、HTTP 错误或证书错误时显示提示和重试按钮。
 - **系统设置入口**：通过 `ACTION_APPLICATION_PREFERENCES` 出现在系统「应用信息 → 应用设置」中，不遮挡播放器界面；可配置日夜间模式（跟随系统/浅色/深色）、查看登录状态、导出/复制/清除 Cookie、打开播放器。
+- **WebView 检测与提供程序切换**：启动时检测当前 WebView 提供程序及 Chromium 内核版本，低于 Chromium 90 时提示更新或切换；设置页显示当前提供程序（系统 WebView / 其他 WebView 提供程序）和版本，并可通过系统 `ACTION_WEBVIEW_SETTINGS` 选择器切换提供程序。
 - **返回键**：网页可后退时在 WebView 内后退，否则退出应用。
 - **自由屏幕方向与横屏**：`fullSensor` 自由旋转；旋转时不重建 Activity，保留 WebView 页面状态；横屏刘海/挖孔与系统栏通过 insets 避让。
 - **最低系统**：Android 9（API 28），目标 API 36。
@@ -27,9 +28,11 @@ MainActivity (AppCompatActivity)
 │   ├── LoadingOverlay          # 加载中提示 + 播放提示
 │   ├── ErrorOverlay            # 加载失败提示 + 重试
 │   └── ProgressBar             # 顶部加载进度条
-├── SettingsActivity            # 系统设置入口：主题 / Cookie 管理
+├── SettingsActivity            # 系统设置入口：主题 / WebView / Cookie 管理
 ├── NEApplication / AppPrefs    # 日夜间模式持久化（system/light/dark）
 ├── CookieStore                 # 登录状态、Cookie 导出与清除
+├── WebViewSupport              # 当前 WebView 提供程序/版本检测与系统选择器跳转
+├── WebViewVersionPolicy        # Chromium 版本解析、最低版本与提供程序分类
 ├── PlayerPolicy                # UA、URL 判断、Cookie 判断、SPA 检测脚本
 └── CookieManager               # WebView Cookie 会话与 flush()
 ```

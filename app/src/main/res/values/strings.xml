@@ -10,7 +10,26 @@
     <string name="error_ssl">安全连接失败，请检查网络或系统时间后重试。</string>
     <string name="retry">重试</string>
 
+    <string name="compat_title">WebView 版本过低</string>
+    <string name="compat_message">当前 WebView 内核为 Chromium %1$d（%2$s），建议至少 Chromium %3$d。\n\n网易云网页播放器可能无法正常加载或显示。请更新系统 WebView，或在系统设置中选择版本更高的 WebView 提供程序。</string>
+    <string name="compat_select_provider">选择 WebView 提供程序</string>
+    <string name="compat_continue">仍然加载</string>
+
     <string name="settings_title">网易云网页播放器设置</string>
+    <string name="settings_webview_section">WebView 内核</string>
+    <string name="settings_webview_provider_system">系统 WebView</string>
+    <string name="settings_webview_provider_other">其他 WebView 提供程序</string>
+    <string name="settings_webview_provider_unknown">未知</string>
+    <string name="settings_webview_provider_status">当前提供程序：%1$s · %2$s（%3$s）</string>
+    <string name="settings_webview_provider_none">当前提供程序：未检测到可用的 WebView</string>
+    <string name="settings_webview_version_ok">内核版本：Chromium %1$s（正常）</string>
+    <string name="settings_webview_version_low">内核版本：Chromium %1$s，低于建议的 Chromium %2$d，请更新或切换 WebView 提供程序</string>
+    <string name="settings_webview_version_unknown">内核版本：无法识别（提供程序版本 %1$s）</string>
+    <string name="settings_webview_picker_option">WebView 提供程序：系统 / 其他</string>
+    <string name="settings_webview_picker_desc">通过系统选择器切换 WebView 提供程序。切换后需要重新打开本应用才会生效；部分系统或 ROM 不提供该选择器，此时请通过应用商店更新系统 WebView。</string>
+    <string name="settings_webview_restart_hint">切换 WebView 提供程序后请重新打开本应用</string>
+    <string name="settings_webview_picker_fallback">系统未提供 WebView 选择器，已打开开发者选项，请查找「WebView 实现」</string>
+    <string name="settings_webview_picker_unavailable">系统不支持切换 WebView 提供程序，请尝试更新系统 WebView</string>
     <string name="settings_theme_section">外观模式</string>
     <string name="settings_theme_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
