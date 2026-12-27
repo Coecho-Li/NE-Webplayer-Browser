@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorMessage: TextView
     private lateinit var retryButton: Button
     private lateinit var loadProgress: ProgressBar
+    private lateinit var compatOverlay: View
+    private lateinit var compatMessage: TextView
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -95,14 +97,68 @@ class MainActivity : AppCompatActivity() {
         errorMessage = findViewById(R.id.error_message)
         retryButton = findViewById(R.id.retry_button)
         loadProgress = findViewById(R.id.load_progress)
+        compatOverlay = findViewById(R.id.compat_overlay)
+        compatMessage = findViewById(R.id.compat_message)
 
         retryButton.setOnClickListener { retryLoading() }
+        findViewById<Button>(R.id.compat_settings_button).setOnClickListener {
+            requestProviderChange()
+        }
+        findViewById<Button>(R.id.compat_continue_button).setOnClickListener {
+            continueAfterCompatibilityWarning()
+        }
+
+        val webViewDetails = WebViewSupport.detect(this)
+        Log.i(
+            TAG,
+            "WebView provider=${webViewDetails.providerPackage} " +
+                "providerVersion=${webViewDetails.providerVersionName} " +
+                "chromium=${webViewDetails.chromiumVersion} " +
+                "kind=${webViewDetails.providerKind} low=${webViewDetails.isVersionLow}"
+        )
 
         configureWebView()
         configureBackNavigation()
 
+        if (webViewDetails.isVersionLow) {
+            showCompatibilityWarning(webViewDetails)
+        } else {
+            showLoading()
+            webView.loadUrl(PlayerPolicy.PLAYER_URL)
+        }
+    }
+
+    private fun showCompatibilityWarning(details: WebViewSupport.Details) {
+        hideLoadingImmediately()
+        hideProgressImmediately()
+        compatMessage.text = getString(
+            R.string.compat_message,
+            details.chromiumMajor ?: 0,
+            details.providerLabel ?: details.providerPackage
+                ?: getString(R.string.settings_webview_provider_unknown),
+            WebViewVersionPolicy.MIN_CHROMIUM_MAJOR
+        )
+        compatOverlay.alpha = 0f
+        compatOverlay.visibility = View.VISIBLE
+        compatOverlay.animate().alpha(1f).setDuration(ERROR_FADE_MS).start()
+    }
+
+    private fun continueAfterCompatibilityWarning() {
+        compatOverlay.visibility = View.GONE
+        hasErrorForCurrentLoad = false
         showLoading()
         webView.loadUrl(PlayerPolicy.PLAYER_URL)
+    }
+
+    private fun requestProviderChange() {
+        when (WebViewSupport.openProviderPicker(this)) {
+            WebViewSupport.ProviderPickerResult.OPENED_PICKER ->
+                Toast.makeText(this, R.string.settings_webview_restart_hint, Toast.LENGTH_LONG).show()
+            WebViewSupport.ProviderPickerResult.OPENED_DEVELOPER_SETTINGS ->
+                Toast.makeText(this, R.string.settings_webview_picker_fallback, Toast.LENGTH_LONG).show()
+            WebViewSupport.ProviderPickerResult.UNAVAILABLE ->
+                Toast.makeText(this, R.string.settings_webview_picker_unavailable, Toast.LENGTH_LONG).show()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
