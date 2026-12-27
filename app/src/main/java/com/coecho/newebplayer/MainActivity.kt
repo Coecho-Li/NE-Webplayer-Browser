@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
@@ -13,7 +12,6 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
@@ -25,14 +23,12 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import kotlin.math.max
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 
 /**
  * Single WebView container for https://music.163.com/st/webplayer.
@@ -41,13 +37,14 @@ import kotlin.math.max
  * cookie persistence. All NetEase requests and session handling stay inside
  * the WebView so UA, cookies and device fingerprint remain consistent.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var loadingOverlay: View
     private lateinit var errorOverlay: View
     private lateinit var errorMessage: TextView
     private lateinit var retryButton: Button
+    private lateinit var loadProgress: ProgressBar
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -59,7 +56,12 @@ class MainActivity : ComponentActivity() {
     private var loginPollActive = false
     private var reportedLogin = false
 
-    private val hideLoadingTimeout = Runnable { hideLoadingWithFade() }
+    private val hideLoadingTimeout = Runnable {
+        hideLoadingWithFade()
+        hideProgressWithFade()
+    }
+
+    private val hideProgressRunnable = Runnable { hideProgressWithFade() }
 
     private val loginPollRunnable = object : Runnable {
         override fun run() {
@@ -82,40 +84,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Edge-to-edge on modern Android; the root layout paints the system bar
-        // areas white and consumes the system bar insets below.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        // Let content extend into notch/cutout short edges in landscape; the
-        // root layout consumes displayCutout() insets as padding below.
-        window.attributes.layoutInDisplayCutoutMode =
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        @Suppress("DEPRECATION")
-        window.statusBarColor = Color.TRANSPARENT
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = Color.TRANSPARENT
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
-
         setContentView(R.layout.activity_main)
 
         val root = findViewById<View>(R.id.root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, max(bars.bottom, ime.bottom))
-            WindowInsetsCompat.CONSUMED
-        }
+        UiModeUtils.applyEdgeToEdge(this, root)
 
         webView = findViewById(R.id.web_view)
         loadingOverlay = findViewById(R.id.loading_overlay)
         errorOverlay = findViewById(R.id.error_overlay)
         errorMessage = findViewById(R.id.error_message)
         retryButton = findViewById(R.id.retry_button)
+        loadProgress = findViewById(R.id.load_progress)
 
         retryButton.setOnClickListener { retryLoading() }
 
@@ -133,7 +112,7 @@ class MainActivity : ComponentActivity() {
             setAcceptThirdPartyCookies(webView, true)
         }
 
-        webView.setBackgroundColor(Color.WHITE)
+        webView.setBackgroundColor(ContextCompat.getColor(this, R.color.player_background))
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -149,7 +128,11 @@ class MainActivity : ComponentActivity() {
         }
 
         webView.addJavascriptInterface(PageBridge(), BRIDGE_NAME)
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                updateLoadingProgress(newProgress)
+            }
+        }
         webView.webViewClient = PlayerWebViewClient()
     }
 
@@ -176,6 +159,45 @@ class MainActivity : ComponentActivity() {
         loadingOverlay.visibility = View.VISIBLE
         loadingHideStarted = false
         mainHandler.postDelayed(hideLoadingTimeout, PlayerPolicy.LOADING_TIMEOUT_MS)
+
+        mainHandler.removeCallbacks(hideProgressRunnable)
+        loadProgress.animate().cancel()
+        loadProgress.alpha = 1f
+        loadProgress.progress = 0
+        loadProgress.visibility = View.VISIBLE
+    }
+
+    private fun updateLoadingProgress(progress: Int) {
+        mainHandler.removeCallbacks(hideProgressRunnable)
+        if (progress >= MAX_PROGRESS) {
+            loadProgress.progress = MAX_PROGRESS
+            mainHandler.postDelayed(hideProgressRunnable, PROGRESS_HIDE_DELAY_MS)
+        } else {
+            loadProgress.animate().cancel()
+            loadProgress.alpha = 1f
+            loadProgress.progress = progress
+            loadProgress.visibility = View.VISIBLE
+        }
+    }
+
+    private fun hideProgressWithFade() {
+        if (loadProgress.visibility != View.VISIBLE) return
+        loadProgress.animate().cancel()
+        loadProgress.animate()
+            .alpha(0f)
+            .setDuration(PROGRESS_FADE_MS)
+            .withEndAction {
+                loadProgress.visibility = View.GONE
+                loadProgress.alpha = 1f
+            }
+            .start()
+    }
+
+    private fun hideProgressImmediately() {
+        mainHandler.removeCallbacks(hideProgressRunnable)
+        loadProgress.animate().cancel()
+        loadProgress.visibility = View.GONE
+        loadProgress.alpha = 1f
     }
 
     private fun hideLoadingWithFade() {
@@ -206,6 +228,7 @@ class MainActivity : ComponentActivity() {
     private fun showError(message: String) {
         hasErrorForCurrentLoad = true
         hideLoadingImmediately()
+        hideProgressImmediately()
         errorMessage.text = message
         errorOverlay.alpha = 0f
         errorOverlay.visibility = View.VISIBLE
@@ -226,7 +249,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun maybeShowPlayHint() {
-        if (playHintShown) return
+        if (playHintShown || isFinishing || isDestroyed) return
         if (!PlayerPolicy.isPlayerUrl(webView.url)) return
 
         playHintShown = true
@@ -266,6 +289,7 @@ class MainActivity : ComponentActivity() {
         loginPollActive = false
         CookieManager.getInstance().flush()
 
+        loadProgress.animate().cancel()
         webView.removeJavascriptInterface(BRIDGE_NAME)
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
@@ -374,6 +398,9 @@ class MainActivity : ComponentActivity() {
         const val BRIDGE_NAME = "AndroidBridge"
         const val LOADING_FADE_MS = 250L
         const val ERROR_FADE_MS = 150L
+        const val PROGRESS_FADE_MS = 200L
+        const val PROGRESS_HIDE_DELAY_MS = 250L
+        const val MAX_PROGRESS = 100
         const val HTTP_ERROR_THRESHOLD = 400
     }
 }
