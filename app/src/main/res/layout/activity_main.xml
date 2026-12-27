@@ -84,4 +84,17 @@
             android:text="@string/retry" />
     </LinearLayout>
 
+    <ProgressBar
+        android:id="@+id/load_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:indeterminate="false"
+        android:max="100"
+        android:progress="0"
+        android:progressBackgroundTint="@color/divider"
+        android:progressTint="@color/netease_red"
+        android:visibility="gone" />
+
 </FrameLayout>

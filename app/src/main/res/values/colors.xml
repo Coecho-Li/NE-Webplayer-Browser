@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="player_background">#FFFFFF</color>
+    <color name="surface">#F7F7F7</color>
+    <color name="divider">#DDDDDD</color>
     <color name="text_primary">#1F1F1F</color>
     <color name="text_secondary">#666666</color>
     <color name="netease_red">#C20C0C</color>
