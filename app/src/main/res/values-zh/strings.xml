@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">网易云网页播放器</string>
+    <string name="loading_message">正在加载网易云音乐…</string>
+    <string name="loading_hint">加载完成后请点击播放按钮开始播放</string>
+    <string name="play_hint_toast">请点击页面中的播放按钮开始播放</string>
+    <string name="error_title">页面加载失败</string>
+    <string name="error_message">请检查网络连接后重试。</string>
+    <string name="error_http">页面返回错误（HTTP %1$d），请稍后重试。</string>
+    <string name="error_ssl">安全连接失败，请检查网络或系统时间后重试。</string>
+    <string name="retry">重试</string>
+
+    <string name="compat_title">WebView 版本过低</string>
+    <string name="compat_message">当前 WebView 内核为 Chromium %1$d（%2$s），建议至少 Chromium %3$d。\n\n网易云网页播放器可能无法正常加载或显示。请更新系统 WebView，或在系统设置中选择版本更高的 WebView 提供程序。</string>
+    <string name="compat_select_provider">选择 WebView 提供程序</string>
+    <string name="compat_continue">仍然加载</string>
+
+    <string name="settings_title">网易云网页播放器设置</string>
+    <string name="settings_webview_section">WebView 内核</string>
+    <string name="settings_webview_provider_system">系统 WebView</string>
+    <string name="settings_webview_provider_other">其他 WebView 提供程序</string>
+    <string name="settings_webview_provider_unknown">未知</string>
+    <string name="settings_webview_provider_status">当前提供程序：%1$s · %2$s（%3$s）</string>
+    <string name="settings_webview_provider_none">当前提供程序：未检测到可用的 WebView</string>
+    <string name="settings_webview_version_ok">内核版本：Chromium %1$s（正常）</string>
+    <string name="settings_webview_version_low">内核版本：Chromium %1$s，低于建议的 Chromium %2$d，请更新或切换 WebView 提供程序</string>
+    <string name="settings_webview_version_unknown">内核版本：无法识别（提供程序版本 %1$s）</string>
+    <string name="settings_webview_picker_option">WebView 提供程序：系统 / 其他</string>
+    <string name="settings_webview_picker_desc">通过系统选择器切换 WebView 提供程序。切换后需要重新打开本应用才会生效；部分系统或 ROM 不提供该选择器，此时请通过应用商店更新系统 WebView。</string>
+    <string name="settings_webview_restart_hint">切换 WebView 提供程序后请重新打开本应用</string>
+    <string name="settings_webview_picker_fallback">系统未提供 WebView 选择器，已打开开发者选项，请查找「WebView 实现」</string>
+    <string name="settings_webview_picker_unavailable">系统不支持切换 WebView 提供程序，请尝试更新系统 WebView</string>
+    <string name="settings_theme_section">外观模式</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_cookie_section">Cookie 与登录状态</string>
+    <string name="settings_cookie_desc">导出内容包含 MUSIC_U 等登录凭据，请妥善保管，不要分享给他人。</string>
+    <string name="settings_status_logged_in">当前状态：已登录（检测到 MUSIC_U）</string>
+    <string name="settings_status_logged_out">当前状态：未登录（未检测到 MUSIC_U）</string>
+    <string name="settings_export_cookie">导出 Cookie</string>
+    <string name="settings_copy_cookie">复制 Cookie</string>
+    <string name="settings_clear_cookie">清除 Cookie</string>
+    <string name="settings_clear_cookie_confirm_title">清除 Cookie？</string>
+    <string name="settings_clear_cookie_confirm_message">将删除 WebView 中的全部 Cookie 和网站存储数据，登录状态会立即失效。</string>
+    <string name="settings_clear">清除</string>
+    <string name="settings_open_player">打开播放器</string>
+    <string name="settings_cookie_empty">当前没有可导出的 Cookie</string>
+    <string name="settings_cookie_exported">Cookie 已导出</string>
+    <string name="settings_cookie_export_failed">导出失败，请重试</string>
+    <string name="settings_cookie_copied">Cookie 已复制到剪贴板</string>
+    <string name="settings_cookie_cleared">Cookie 已清除</string>
+    <string name="settings_cookie_clear_failed">清除 Cookie 失败</string>
+</resources>
