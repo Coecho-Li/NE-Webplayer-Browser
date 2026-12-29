@@ -71,6 +71,13 @@ Release APK 未签名，发布前请自行签名。
 ./gradlew test
 ```
 
+## 翻译
+
+界面文案使用 Android string resources，英文在 `values/strings.xml`、简体中文在
+`values-zh/strings.xml`，`res/xml/locales_config.xml` 声明支持的语言（Android 13+
+可在系统「应用语言」中切换）。Weblate 组件配置、新增语言步骤和本地校验见
+[`docs/TRANSLATING.md`](docs/TRANSLATING.md)。
+
 ## 许可证
 
 本项目采用 **MITNC-1.0（MIT + NO CLAUDE License）**，SPDX 标识符 `LicenseRef-MITNC-1.0`。完整条款见 [`LICENSE`](LICENSE)。
